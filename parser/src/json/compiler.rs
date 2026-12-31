@@ -43,6 +43,23 @@ fn json_dumps(target: &serde_json::Value) -> String {
     serde_json::to_string(target).unwrap()
 }
 
+/// Match each character in its serialized form or as UTF-16 escapes.
+fn property_name_regex(name: &str) -> String {
+    let mut pattern = String::from("\"");
+    for ch in name.chars() {
+        let quoted = json_dumps(&json!(ch));
+        pattern.push_str("(?:");
+        pattern.push_str(&regex_syntax::escape(&quoted[1..quoted.len() - 1]));
+        pattern.push('|');
+        for unit in ch.encode_utf16(&mut [0; 2]) {
+            pattern.push_str(&format!(r"\\u(?i:{unit:04x})"));
+        }
+        pattern.push(')');
+    }
+    pattern.push('"');
+    pattern
+}
+
 // Keep both JSON string paths aligned with Derivre's regular escape policy.
 const DEFAULT_JSON_ALLOWED_ESCAPES: &str = "nrbtf\\\"u";
 
@@ -368,7 +385,7 @@ impl Compiler {
         ) {
             let property_schema = self.pattern_cache.property_schema(obj, name)?;
             let is_required = obj.required.contains(name);
-            if !obj.pattern_properties.is_empty() {
+            if !obj.pattern_properties.is_empty() || name.contains('\x7f') {
                 unquoted_taken_names.push(name.to_string());
             }
             // Quote (and escape) the name
@@ -534,6 +551,14 @@ impl Compiler {
                         // Derivre's JsonQuote only matches DEL as \u007F. Don't let a raw
                         // DEL route a pattern-matched key through additionalProperties.
                         taken_name_ids.push(self.builder.regex.regex(r".*\x7F.*")?);
+                    } else if !unquoted_taken_names.is_empty() {
+                        // A raw DEL can occur alongside escapes for other characters
+                        // in a declared name. Literal comparison misses those spellings.
+                        let raw_del = self.builder.regex.regex(r".*\x7F.*")?;
+                        for name in &unquoted_taken_names {
+                            let variants = self.builder.regex.regex(&property_name_regex(name))?;
+                            taken_name_ids.push(self.builder.regex.and(vec![raw_del, variants]));
+                        }
                     }
                     let taken = self.builder.regex.select(taken_name_ids);
                     let not_taken = self.builder.regex.not(taken);

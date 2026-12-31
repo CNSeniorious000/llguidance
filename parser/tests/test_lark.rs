@@ -833,6 +833,19 @@ fn test_json_additional_property_keys_validate_unicode_scalars() {
     );
 }
 
+#[test]
+fn test_json_declared_key_with_raw_del_and_unicode_escape() {
+    lark_str_test_many(
+        r#"start: %json {
+            "type": "object",
+            "properties": { "a\u007f": { "type": "integer" } },
+            "additionalProperties": { "type": "boolean" }
+        }"#,
+        &["{\"a\x7f\":1}", "{\"\\u0062\x7f\":true}"],
+        &["{\"a\x7f\":true}", "{\"\\u0061\x7f\":true}"],
+    );
+}
+
 /// Keeps Unicode and short escapes subject to the configured allowed-escape policy.
 #[test]
 fn test_json_general_unicode_escapes_respect_allowed_escapes() {
