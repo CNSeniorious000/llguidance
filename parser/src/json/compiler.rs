@@ -530,6 +530,11 @@ impl Compiler {
                 let name = if taken_name_ids.is_empty() {
                     self.json_simple_string()?
                 } else {
+                    if !obj.pattern_properties.is_empty() {
+                        // Derivre's JsonQuote only matches DEL as \u007F. Don't let a raw
+                        // DEL route a pattern-matched key through additionalProperties.
+                        taken_name_ids.push(self.builder.regex.regex(r".*\x7F.*")?);
+                    }
                     let taken = self.builder.regex.select(taken_name_ids);
                     let not_taken = self.builder.regex.not(taken);
                     let valid_ast = self.json_general_unicode_string(0, None)?;
@@ -813,7 +818,7 @@ impl Compiler {
                 }
             }
 
-            let mut character_regex = r#"[^"\\\x00-\x1F\x7F]"#.to_string();
+            let mut character_regex = r#"[^"\\\x00-\x1F]"#.to_string();
             if !short_escapes.is_empty() {
                 character_regex.push_str(&format!(r"|\\[{short_escapes}]"));
             }

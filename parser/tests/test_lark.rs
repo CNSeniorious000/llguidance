@@ -707,6 +707,7 @@ fn test_json_general_unicode_escapes_are_opt_in() {
             r#""\u0041""#,
             r#""\u001e""#,
             r#""\u007f""#,
+            "\"\x7f\"",
             r#""\n""#,
             r#""\"""#,
             r#""\\""#,
@@ -822,6 +823,7 @@ fn test_json_additional_property_keys_validate_unicode_scalars() {
             r#"{"known":0,"\u00e9":1}"#,
             r#"{"\uD83D\uDE00":1}"#,
             r#"{"\u001e":1}"#,
+            "{\"\x7f\":1}",
         ],
         &[
             r#"{"\uD83D":1}"#,
@@ -1062,6 +1064,9 @@ fn test_json_pattern_properties() {
             }),
             json!({
                 "foo1": true
+            }),
+            json!({
+                "foo\x7f": true
             }),
             json!({
                 "bar11": true
